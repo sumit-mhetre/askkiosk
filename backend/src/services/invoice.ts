@@ -104,7 +104,7 @@ export async function buildInvoicePdf(
   y -= 24;
 
   // GST breakdown (operator may not have GSTIN - then no tax split)
-  page.drawLine({ start: { x: 320, y + 10 }, end: { x: 555, y + 10 }, thickness: 0.5, color: rgb(0.8, 0.8, 0.8) });
+  page.drawLine({ start: { x: 320, y: y + 10 }, end: { x: 555, y: y + 10 }, thickness: 0.5, color: rgb(0.8, 0.8, 0.8) });
 
   const isGstRegistered = !!job.operator.gstNumber;
   const subtotalBeforeTax = isGstRegistered ? job.subtotal / 1.18 : job.subtotal;
