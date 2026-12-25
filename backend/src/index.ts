@@ -52,7 +52,12 @@ app.route("/api", invoiceRoutes);
 app.notFound((c) => c.json({ error: "Not found" }, 404));
 app.onError((err, c) => {
   console.error("Unhandled error:", err);
-  return c.json({ error: "Internal error", requestId: c.var.requestId }, 500);
+  const payload: Record<string, unknown> = { error: "Internal error", requestId: c.var.requestId };
+  if (c.env.ENV !== "production") {
+    payload.message = err instanceof Error ? err.message : String(err);
+    payload.stack = err instanceof Error ? err.stack : undefined;
+  }
+  return c.json(payload, 500);
 });
 
 export default {
