@@ -31,7 +31,7 @@ max_batch_timeout = 30
 # KV for short-lived data (OTPs, rate limits, job code lookups)
 [[kv_namespaces]]
 binding = "CACHE"
-id = "YOUR_KV_NAMESPACE_ID_HERE"
+id = "9f47cdb0fd694372a997593c712c5122"
 
 # Cron triggers for watchdog and payouts
 [triggers]
