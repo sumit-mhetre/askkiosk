@@ -12,8 +12,8 @@ export interface Env {
   // KV
   CACHE: KVNamespace;
 
-  // Hyperdrive for Postgres
-  HYPERDRIVE: Hyperdrive;
+  // Prisma Postgres connection string (via Prisma Accelerate)
+  DATABASE_URL: string;
 
   // Env vars
   ENV: string;

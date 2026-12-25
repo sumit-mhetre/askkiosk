@@ -33,11 +33,6 @@ max_batch_timeout = 30
 binding = "CACHE"
 id = "YOUR_KV_NAMESPACE_ID_HERE"
 
-# Hyperdrive for Postgres connection pooling
-[[hyperdrive]]
-binding = "HYPERDRIVE"
-id = "YOUR_HYPERDRIVE_ID_HERE"
-
 # Cron triggers for watchdog and payouts
 [triggers]
 crons = [
