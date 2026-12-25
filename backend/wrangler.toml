@@ -1,0 +1,67 @@
+name = "askkiosk-v2-backend"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# R2 bucket for uploaded files
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "askkiosk-v2-files"
+
+# R2 bucket for public assets (templates, brand logos)
+[[r2_buckets]]
+binding = "PUBLIC_ASSETS"
+bucket_name = "askkiosk-v2-public"
+
+# Queue for print jobs (replaces polling)
+[[queues.producers]]
+binding = "PRINT_QUEUE"
+queue = "askkiosk-print-jobs"
+
+# Queue for operator alerts (WhatsApp/email delivery)
+[[queues.producers]]
+binding = "ALERT_QUEUE"
+queue = "askkiosk-alerts"
+
+[[queues.consumers]]
+queue = "askkiosk-alerts"
+max_batch_size = 10
+max_batch_timeout = 30
+
+# KV for short-lived data (OTPs, rate limits, job code lookups)
+[[kv_namespaces]]
+binding = "CACHE"
+id = "YOUR_KV_NAMESPACE_ID_HERE"
+
+# Hyperdrive for Postgres connection pooling
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "YOUR_HYPERDRIVE_ID_HERE"
+
+# Cron triggers for watchdog and payouts
+[triggers]
+crons = [
+  "*/2 * * * *",   # Every 2 min: expire codes, watchdog stuck PRINTING
+  "*/5 * * * *",   # Every 5 min: kiosk offline detection
+  "0 2 * * 1"      # Mondays 2am IST: weekly payouts
+]
+
+[vars]
+ENV = "production"
+PLATFORM_COMMISSION_PCT = "15"
+CODE_TTL_MINUTES = "30"
+PRINTING_TIMEOUT_MINUTES = "5"
+KIOSK_OFFLINE_THRESHOLD_MINUTES = "10"
+MIN_PAYOUT_AMOUNT = "100"
+# Secrets set via `wrangler secret put`:
+#   RAZORPAY_KEY_ID
+#   RAZORPAY_KEY_SECRET
+#   RAZORPAY_WEBHOOK_SECRET
+#   JWT_SECRET
+#   WHATSAPP_API_KEY (optional - for operator WhatsApp alerts)
+#   WHATSAPP_PHONE_NUMBER_ID
+#   PLATFORM_ADMIN_EMAIL
+#   RAZORPAYX_ACCOUNT_NUMBER (optional - for automated payouts)
+#   RESEND_API_KEY (optional - for email alerts)
+#   EMAIL_FROM (e.g. "ASK Kiosk <noreply@askkiosk.com>")
+#   DASHBOARD_URL (e.g. https://askkiosk.com/operator)

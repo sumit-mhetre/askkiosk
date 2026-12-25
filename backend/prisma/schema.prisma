@@ -1,0 +1,567 @@
+// ASK Kiosk v2 - Multi-tenant SaaS schema
+// Cloudflare Workers + Prisma Postgres
+
+generator client {
+  provider = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =====================================================================
+// PLATFORM LAYER
+// =====================================================================
+
+// Platform super admin (you). Oversees all operators and takes commission.
+model PlatformAdmin {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime @default(now())
+}
+
+// Platform-wide settings (commission rate, defaults, etc.)
+model PlatformSetting {
+  key       String   @id
+  value     String   // JSON
+  updatedAt DateTime @updatedAt
+}
+
+// =====================================================================
+// OPERATOR LAYER
+// =====================================================================
+
+// An operator runs one or more kiosks. Self-signup with KYC.
+model Operator {
+  id              String   @id @default(uuid())
+  businessName    String
+  contactName     String
+  email           String   @unique
+  phone           String
+  passwordHash    String
+
+  // KYC fields
+  gstNumber       String?
+  panNumber       String?
+  addressLine1    String?
+  addressLine2    String?
+  city            String?
+  state           String?
+  pincode         String?
+  kycStatus       KycStatus @default(PENDING) // PENDING, APPROVED, REJECTED
+  kycNotes        String?
+  kycReviewedAt   DateTime?
+
+  // Razorpay Route linked account (for settlements)
+  razorpayAccountId String?
+  razorpayAccountStatus String? // created, activated, suspended
+
+  // RazorpayX payout wiring
+  razorpayxContactId     String?
+  razorpayxFundAccountId String?
+  bankAccountName        String?
+  bankAccountNumber      String?
+  bankIfsc               String?
+  bankUpiVpa             String?
+
+  // Branding (for white-label phone/kiosk UI)
+  brandName       String?
+  brandLogoUrl    String?
+  brandPrimaryColor String? @default("#4D90FE")
+
+  // Platform commission (overrides platform default when set)
+  commissionPct   Float?   // e.g. 15.0 means platform takes 15%
+
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  kiosks          Kiosk[]
+  jobs            Job[]
+  pricing         OperatorPricing?
+  payouts         Payout[]
+  staff           OperatorStaff[]
+  alerts          OperatorAlert[]
+
+  @@index([kycStatus])
+  @@index([isActive])
+}
+
+enum KycStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Operator staff (sub-users under an operator, e.g. refill boy, accountant)
+model OperatorStaff {
+  id           String   @id @default(uuid())
+  operatorId   String
+  operator     Operator @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         StaffRole @default(STAFF) // STAFF, ACCOUNTANT, MANAGER
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  @@index([operatorId])
+}
+
+enum StaffRole {
+  STAFF
+  ACCOUNTANT
+  MANAGER
+}
+
+// Operator pricing (per-sheet rates). One row per operator.
+model OperatorPricing {
+  operatorId    String   @id
+  operator      Operator @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  bwRate        Float    @default(1.0)   // Rs per B&W page
+  colorRate     Float    @default(5.0)   // Rs per color page
+  duplexDiscount Float   @default(0.0)   // Rs discount per duplex sheet
+  photoRate     Float    @default(10.0)  // Rs per photo print
+  templateRate  Float    @default(2.0)   // Rs per template print
+  minOrder      Float    @default(1.0)   // Minimum order amount
+  updatedAt     DateTime @updatedAt
+}
+
+// =====================================================================
+// KIOSK LAYER
+// =====================================================================
+
+// A physical kiosk belongs to an operator and is placed at a location.
+model Kiosk {
+  id          String   @id @default(uuid())
+  operatorId  String
+  operator    Operator @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+
+  name        String
+  locationName String? // "KCP College", "Shivaji Market"
+  address     String?
+  city        String?
+  state       String?
+  pincode     String?
+  latitude    Float?
+  longitude   Float?
+
+  // Capabilities
+  hasColor    Boolean  @default(true)
+  hasDuplex   Boolean  @default(true)
+  hasPhoto    Boolean  @default(true)
+  maxFileSizeMb Int    @default(25)
+  maxFilesPerJob Int   @default(5)
+
+  // Paper tracking
+  paperTrackingEnabled Boolean @default(true)
+  paperCount    Int     @default(250)
+  paperMax      Int     @default(500)
+  paperLowThreshold Int @default(30)
+
+  // Live status (updated by agent heartbeat)
+  isOnline    Boolean  @default(false)
+  lastHeartbeat DateTime?
+  agentVersion String?
+
+  // Admin flag
+  isActive    Boolean  @default(true)
+  isPublic    Boolean  @default(true) // shows on public find-a-kiosk map
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  jobs        Job[]
+  paperLogs   PaperLog[]
+  heartbeats  KioskHeartbeat[]
+
+  @@index([operatorId])
+  @@index([isActive, isPublic])
+  @@index([city])
+}
+
+// Heartbeat log (last ~1000 per kiosk, for uptime stats)
+model KioskHeartbeat {
+  id        String   @id @default(uuid())
+  kioskId   String
+  kiosk     Kiosk    @relation(fields: [kioskId], references: [id], onDelete: Cascade)
+  at        DateTime @default(now())
+  paperCount Int?
+  status    String?  // idle, busy, error
+
+  @@index([kioskId, at])
+}
+
+// Paper refill/consumption log
+model PaperLog {
+  id          String   @id @default(uuid())
+  kioskId     String
+  kiosk       Kiosk    @relation(fields: [kioskId], references: [id], onDelete: Cascade)
+  delta       Int      // +100 refill, -2 job consumed
+  reason      String   // "refill", "job_printed", "manual_adjust", "jam_recount"
+  afterCount  Int
+  jobId       String?
+  actorEmail  String?  // operator/staff who did this action
+  at          DateTime @default(now())
+
+  @@index([kioskId, at])
+}
+
+// =====================================================================
+// CUSTOMER LAYER (shared across operators)
+// =====================================================================
+
+// Customer account. Shared across the platform. Optional for guest jobs.
+model Customer {
+  id           String   @id @default(uuid())
+  phone        String   @unique // primary identifier (OTP login)
+  email        String?  @unique
+  name         String?
+  passwordHash String?  // optional, OTP is primary
+  createdAt    DateTime @default(now())
+  lastLoginAt  DateTime?
+
+  savedDocuments SavedDocument[]
+  jobs           Job[]
+
+  @@index([phone])
+}
+
+// Saved document in customer's library. Encrypted-at-rest file in R2.
+model SavedDocument {
+  id          String   @id @default(uuid())
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name        String   // "Aadhar front", "SSC marksheet"
+  fileKey     String   // R2 object key
+  fileType    String
+  pageCount   Int      @default(0)
+  sizeBytes   Int      @default(0)
+  // Document type for quick filtering
+  category    String?  // "id_proof", "marksheet", "certificate", "other"
+  createdAt   DateTime @default(now())
+  lastUsedAt  DateTime?
+
+  @@index([customerId])
+}
+
+// =====================================================================
+// JOB LAYER
+// =====================================================================
+
+enum JobState {
+  CREATED        // uploaded, configured, not yet paid
+  PAID           // payment confirmed
+  CODE_ISSUED    // 6-digit code generated
+  QUEUED         // at kiosk, waiting behind other jobs
+  PRINTING       // agent picked up, printing in progress
+  PRINTED_OK     // confirmed success
+  FAILED_REFUNDED // auto-refunded after failure
+  EXPIRED        // code expired before pickup
+  CANCELLED      // customer cancelled before pay
+}
+
+enum PrintMode {
+  BW
+  COLOR
+}
+
+enum JobKind {
+  DOCUMENT       // normal file(s)
+  PHOTO          // passport/stamp preset
+  TEMPLATE       // Indian form template
+  REPRINT        // from customer's SavedDocument
+}
+
+model Job {
+  id           String    @id @default(uuid())
+
+  // Ownership: operator is who runs the kiosks; code is valid across all
+  // their kiosks. kiosk is only the "home" at upload time; actual print
+  // can happen at ANY of the operator's kiosks (print-here-collect-anywhere).
+  operatorId   String
+  operator     Operator  @relation(fields: [operatorId], references: [id])
+  kioskId      String    // originating kiosk (QR source)
+  kiosk        Kiosk     @relation(fields: [kioskId], references: [id])
+  claimedAtKioskId String? // where customer actually entered code to print
+
+  // Optional customer (null = guest)
+  customerId   String?
+  customer     Customer? @relation(fields: [customerId], references: [id])
+
+  kind         JobKind   @default(DOCUMENT)
+
+  // Multi-file mode: single | shared | per_file
+  multiMode    String    @default("single")
+  files        JobFile[]
+
+  // For single-file / shared: canonical config here
+  originalName String?
+  fileType     String?
+  fileKey      String?   // R2 object key (null after deletion)
+  fileDeleted  Boolean   @default(false)
+
+  // Configuration (shared mode) or primary file config (single mode)
+  pageCount    Int       @default(0)
+  copies       Int       @default(1)
+  mode         PrintMode @default(BW)
+  doubleSided  Boolean   @default(false)
+  pageRange    String?
+  sheetCount   Int       @default(0)
+
+  // Template-specific: which template was filled
+  templateId   String?
+  templateData String?   // JSON of filled fields
+
+  // Photo-specific: preset type
+  photoPreset  String?   // "passport", "stamp", "pan", "id_card"
+
+  // Pricing snapshot (amounts in paise/smallest unit for precision, display in Rs)
+  unitRate     Float     @default(0)
+  subtotal     Float     @default(0)
+  platformCommission Float @default(0) // what platform takes
+  operatorAmount Float   @default(0)   // operator's share
+  amount       Float     @default(0)   // total customer pays
+
+  // State
+  state        JobState  @default(CREATED)
+  printRetries Int       @default(0)
+
+  // Code
+  codeHash     String?
+  codeExpiresAt DateTime?
+  codeAttempts Int       @default(0)
+
+  // Payment
+  payment      Payment?
+
+  // Timestamps
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  paidAt       DateTime?
+  queuedAt     DateTime?
+  printingAt   DateTime?
+  printedAt    DateTime?
+  purgeAfter   DateTime?
+
+  // Smart queue: estimated finish time (computed on queue entry)
+  estimatedFinishAt DateTime?
+
+  @@index([operatorId])
+  @@index([kioskId])
+  @@index([customerId])
+  @@index([state])
+  @@index([codeHash])
+  @@index([createdAt])
+  @@index([operatorId, state])
+}
+
+model JobFile {
+  id           String    @id @default(uuid())
+  jobId        String
+  job          Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  position     Int       @default(1)
+  originalName String?
+  fileType     String?
+  fileKey      String?   // R2 object key
+  fileDeleted  Boolean   @default(false)
+
+  pageCount    Int       @default(0)
+  copies       Int       @default(1)
+  mode         PrintMode @default(BW)
+  doubleSided  Boolean   @default(false)
+  pageRange    String?
+  sheetCount   Int       @default(0)
+  amount       Float     @default(0)
+
+  createdAt    DateTime  @default(now())
+
+  @@index([jobId])
+  @@index([jobId, position])
+}
+
+// =====================================================================
+// PAYMENT & PAYOUT LAYER
+// =====================================================================
+
+enum PaymentStatus {
+  INITIATED
+  SUCCESS
+  FAILED
+  REFUNDED
+  PARTIAL_REFUNDED
+}
+
+model Payment {
+  id               String        @id @default(uuid())
+  jobId            String        @unique
+  job              Job           @relation(fields: [jobId], references: [id])
+
+  gateway          String        @default("razorpay")
+  gatewayOrderId   String?
+  gatewayPaymentId String?       @unique
+  method           String?       // upi, card, wallet
+
+  amount           Float
+  currency         String        @default("INR")
+  status           PaymentStatus @default(INITIATED)
+
+  // For Razorpay Route: transfer breakup
+  platformAmount   Float         @default(0)
+  operatorAmount   Float         @default(0)
+  transferId       String?       // Razorpay transfer id to operator's linked account
+
+  refundId         String?
+  refundAmount     Float?
+  refundedAt       DateTime?
+
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@index([status])
+  @@index([gatewayOrderId])
+}
+
+// Settlement/payout record - weekly or on-demand to operator's bank
+model Payout {
+  id            String   @id @default(uuid())
+  operatorId    String
+  operator      Operator @relation(fields: [operatorId], references: [id])
+
+  // Period covered
+  periodStart   DateTime
+  periodEnd     DateTime
+
+  grossAmount   Float    // sum of all operatorAmount in period
+  platformFee   Float    @default(0) // any additional platform fee
+  netAmount     Float    // what hits operator bank
+  jobCount      Int      @default(0)
+
+  status        String   @default("pending") // pending, processing, paid, failed
+  razorpayPayoutId String?
+  utrNumber     String?
+
+  createdAt     DateTime @default(now())
+  processedAt   DateTime?
+
+  @@index([operatorId, periodStart])
+  @@index([status])
+}
+
+// =====================================================================
+// GST INVOICES
+// =====================================================================
+
+model Invoice {
+  id             String   @id @default(uuid())
+  jobId          String   @unique
+  invoiceNumber  String   @unique
+  operatorId     String
+  customerId     String?
+  amount         Float
+  cgst           Float    @default(0)
+  sgst           Float    @default(0)
+  subtotal       Float
+  pdfKey         String?  // R2 key, generated on-demand
+  createdAt      DateTime @default(now())
+
+  @@index([operatorId, createdAt])
+}
+
+// Per-operator invoice counter (for sequential numbering)
+model InvoiceCounter {
+  operatorId String   @id
+  prefix     String   @default("AK")
+  yearMonth  String   // "2512"
+  sequence   Int      @default(0)
+  updatedAt  DateTime @updatedAt
+}
+
+// =====================================================================
+// UNIQUE FEATURE: INDIAN FORM TEMPLATES
+// =====================================================================
+
+model FormTemplate {
+  id          String   @id @default(uuid())
+  name        String   // "Bonafide Certificate", "RTI Application", "Rental Agreement"
+  category    String   // "college", "government", "legal", "business"
+  description String?
+  previewUrl  String?  // thumbnail image in R2
+  fieldsJson  String   // JSON schema of fillable fields
+  pdfTemplateKey String // R2 key of the PDF template with placeholders
+  pageCount   Int      @default(1)
+  isActive    Boolean  @default(true)
+  // Language
+  language    String   @default("en") // en, mr, hi
+  createdAt   DateTime @default(now())
+
+  @@index([category, isActive])
+  @@index([language])
+}
+
+// =====================================================================
+// UNIQUE FEATURE: OPERATOR ALERTS (low paper, kiosk offline, etc.)
+// =====================================================================
+
+enum AlertType {
+  LOW_PAPER
+  OUT_OF_PAPER
+  KIOSK_OFFLINE
+  PRINT_FAILURE
+  REFUND_SPIKE
+  KYC_UPDATE
+  PAYOUT_PROCESSED
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+model OperatorAlert {
+  id          String   @id @default(uuid())
+  operatorId  String
+  operator    Operator @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  kioskId     String?
+
+  type        AlertType
+  severity    AlertSeverity @default(INFO)
+  title       String
+  body        String
+  contextJson String?  // JSON with job id, counts, etc.
+
+  // Delivery tracking
+  whatsappSentAt DateTime?
+  emailSentAt    DateTime?
+  readAt         DateTime?
+
+  createdAt   DateTime @default(now())
+
+  @@index([operatorId, createdAt])
+  @@index([operatorId, readAt])
+}
+
+// =====================================================================
+// AUDIT LAYER
+// =====================================================================
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  actorType   String   // "platform_admin", "operator", "staff", "customer", "system"
+  actorId     String?
+  action      String   // "job.created", "kiosk.added", "payout.processed"
+  targetType  String?
+  targetId    String?
+  contextJson String?
+  ipAddress   String?
+  at          DateTime @default(now())
+
+  @@index([actorType, actorId, at])
+  @@index([action, at])
+}

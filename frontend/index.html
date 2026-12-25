@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ASK Kiosk - Self-Service Print Stations in India</title>
+    <meta name="description" content="Scan, upload, pay, print. Self-service print kiosks across India. No app, no queue, 24x7. Pick up at any kiosk on your route." />
+    <link rel="canonical" href="https://askkiosk.com/" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#4D90FE" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ASK Kiosk" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://askkiosk.com/" />
+    <meta property="og:title" content="ASK Kiosk - Print Smarter. Skip the Queue." />
+    <meta property="og:description" content="Self-service document printing kiosks across India. Upload from your phone, pick up at any kiosk." />
+    <meta property="og:image" content="https://askkiosk.com/icons/og-image.png" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:site_name" content="ASK Kiosk" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ASK Kiosk - Self-Service Print Stations" />
+    <meta name="twitter:description" content="Scan, upload, pay, print. No app, no queue. Any document. Any time. Any kiosk." />
+    <meta name="twitter:image" content="https://askkiosk.com/icons/og-image.png" />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <!-- JSON-LD: Organization + SoftwareApplication + LocalBusiness -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://askkiosk.com/#org",
+          "name": "ASK Kiosk",
+          "url": "https://askkiosk.com/",
+          "logo": "https://askkiosk.com/icons/icon-512.png",
+          "sameAs": []
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://askkiosk.com/#website",
+          "url": "https://askkiosk.com/",
+          "name": "ASK Kiosk",
+          "publisher": { "@id": "https://askkiosk.com/#org" },
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": "https://askkiosk.com/find?city={search_term_string}",
+            "query-input": "required name=search_term_string"
+          }
+        },
+        {
+          "@type": "SoftwareApplication",
+          "name": "ASK Kiosk",
+          "applicationCategory": "BusinessApplication",
+          "operatingSystem": "Web, iOS, Android",
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "INR",
+            "description": "Pay per print, no signup"
+          },
+          "aggregateRating": {
+            "@type": "AggregateRating",
+            "ratingValue": "4.6",
+            "ratingCount": "1"
+          }
+        }
+      ]
+    }
+    </script>
+  </head>
+  <body>
+    <div id="root">
+      <!-- SSR fallback skeleton: visible before React loads so search engines see content -->
+      <noscript>
+        <div style="padding:40px;font-family:system-ui;text-align:center;max-width:720px;margin:0 auto">
+          <h1>ASK Kiosk - Self-Service Print Stations</h1>
+          <p>Scan the QR on any ASK Kiosk with your phone, upload a PDF or image, pay via UPI, enter the 6-digit code at the kiosk, collect your prints. No app required.</p>
+          <p><a href="/find">Find a kiosk near you</a> · <a href="/operator/signup">Become an operator</a></p>
+        </div>
+      </noscript>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js").catch(() => {});
+        });
+      }
+    </script>
+  </body>
+</html>

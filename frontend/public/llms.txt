@@ -1,0 +1,36 @@
+# ASK Kiosk
+
+> Self-service document printing kiosks across India. Scan a QR, upload from your phone, pay via UPI, enter a 6-digit code at the kiosk, collect your prints. No app, no queue, open 24x7.
+
+ASK Kiosk is a multi-tenant SaaS platform where independent operators place and run kiosks at high-traffic locations. The platform provides software (phone UI, kiosk tablet UI, Windows print agent), payment processing (Razorpay + Razorpay Route), KYC, and settlement. Operators set their own prices and receive weekly payouts.
+
+## For customers
+
+- [Find a kiosk](https://askkiosk.com/find): browse kiosks by city with live status (online/paper level)
+- [Form templates](https://askkiosk.com/templates): pre-filled Indian forms (bonafide certificates, RTI applications, rental agreements)
+- [Customer account](https://askkiosk.com/account/login): save documents once, reprint with one tap
+
+## For operators
+
+- [Operator signup](https://askkiosk.com/operator/signup): sign up to run kiosks, set pricing, earn
+- [Operator login](https://askkiosk.com/operator/login)
+
+## Unique features
+
+- Print here, collect anywhere: codes valid across all kiosks of the same operator
+- Saved documents: customer accounts with encrypted document library
+- Indian form templates: bonafide, RTI, rental, pre-filled on phone
+- Photo printing presets: passport, stamp, PAN, ID card sizes
+- Smart queue: position + estimated finish time at kiosk
+- WhatsApp alerts to operators for low paper and offline kiosks
+
+## Pricing
+
+Customers pay the kiosk-displayed rate per page (typically Rs 1-2 for B&W, Rs 3-5 for color). Platform takes a 15% commission on each transaction. Operators receive weekly settlements.
+
+## Platform
+
+- Built on Cloudflare (Workers + Pages + R2 + Hyperdrive + Queues + Cron)
+- Payments via Razorpay (including Razorpay Route for operator settlements)
+- Payouts via RazorpayX (IMPS/NEFT/UPI)
+- WhatsApp alerts via Meta Cloud API

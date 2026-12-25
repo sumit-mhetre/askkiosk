@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Allow: /find
+Allow: /templates
+Disallow: /platform
+Disallow: /platform/*
+Disallow: /operator
+Disallow: /operator/*
+Disallow: /account
+Disallow: /account/*
+Disallow: /kiosk
+Disallow: /print
+Disallow: /api
+
+Sitemap: https://askkiosk.com/sitemap.xml

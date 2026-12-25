@@ -1,0 +1,10 @@
+{
+  "name": "askkiosk-v2-agent",
+  "version": "2.0.0",
+  "description": "Windows print agent for ASK Kiosk v2",
+  "main": "agent.js",
+  "scripts": { "start": "node agent.js" },
+  "dependencies": {
+    "pdf-lib": "^1.17.1"
+  }
+}
