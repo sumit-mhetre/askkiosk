@@ -27,6 +27,13 @@ const app = new Hono<HonoEnv>();
 
 app.use("*", withCors);
 app.use("*", withRequestId);
+
+// Health check: no DB, no middleware - for uptime pings and first-deploy smoke test
+app.get("/api/health", (c) =>
+  c.json({ ok: true, service: "ask-kiosk-v2", env: c.env.ENV })
+);
+
+// Everything below uses Prisma
 app.use("*", withPrisma);
 
 // Mount routers
