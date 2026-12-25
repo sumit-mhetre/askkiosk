@@ -123,6 +123,8 @@ export const operatorAddStaff = (data: any) => api.post("/api/operator/staff", d
 export const operatorDeleteStaff = (id: string) => api.delete(`/api/operator/staff/${id}`).then(r => r.data);
 export const operatorAlerts = () => api.get("/api/operator/alerts").then(r => r.data);
 export const operatorJobs = (state?: string) => api.get("/api/operator/jobs", { params: { state } }).then(r => r.data);
+export const operatorSimulateJob = (jobId: string, success: boolean) =>
+  api.post(`/api/operator/jobs/${jobId}/simulate-result`, { success }).then(r => r.data);
 
 // --- Customer ---
 export const customerMe = () => api.get("/api/customer/me").then(r => r.data);

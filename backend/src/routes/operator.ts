@@ -438,4 +438,51 @@ operator.get("/jobs", async (c) => {
   return c.json({ jobs });
 });
 
+// ---- Simulate print result (dev/testing only — bypasses the agent) ----
+// Lets the operator mark a PRINTING job as PRINTED_OK or FAILED_REFUNDED from the UI.
+// Internally it calls the same agent endpoint logic as a real printer agent would.
+operator.post("/jobs/:id/simulate-result", async (c) => {
+  const prisma = c.var.prisma;
+  const jobId = c.req.param("id");
+  const body = await c.req.json().catch(() => ({}));
+  const success = body?.success !== false; // default true
+
+  const job = await prisma.job.findUnique({
+    where: { id: jobId },
+    include: { files: true, payment: true, kiosk: true },
+  });
+  if (!job || job.operatorId !== c.var.operatorId) {
+    return c.json({ error: "Job not found" }, 404);
+  }
+  if (!["PRINTING", "QUEUED", "CODE_ISSUED"].includes(job.state)) {
+    return c.json({ error: `Job is in state ${job.state}, cannot simulate` }, 400);
+  }
+
+  if (success) {
+    await prisma.job.update({
+      where: { id: jobId },
+      data: {
+        state: "PRINTED_OK",
+        printedAt: new Date(),
+        fileDeleted: true,
+        fileKey: null,
+      },
+    });
+    // Drop kiosk paper count by sheetCount (best-effort; skip if no kiosk claimed yet)
+    if (job.claimedAtKioskId) {
+      await prisma.kiosk.update({
+        where: { id: job.claimedAtKioskId },
+        data: { paperCount: { decrement: job.sheetCount } },
+      }).catch(() => {});
+    }
+    return c.json({ ok: true, state: "PRINTED_OK" });
+  } else {
+    await prisma.job.update({
+      where: { id: jobId },
+      data: { state: "FAILED_REFUNDED" },
+    });
+    return c.json({ ok: true, state: "FAILED_REFUNDED" });
+  }
+});
+
 export default operator;

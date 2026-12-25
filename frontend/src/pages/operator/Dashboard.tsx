@@ -5,6 +5,7 @@ import {
   operatorPricing, operatorUpdatePricing, operatorRevenue, operatorPayouts,
   operatorStaff, operatorAddStaff, operatorAlerts, operatorKycSubmit, setToken,
   operatorUpdate, operatorBankSetup, operatorRotateKey,
+  operatorJobs, operatorSimulateJob,
 } from "../../lib/api";
 import { QRCodeSVG } from "qrcode.react";
 import OperatorOnboarding from "./Onboarding";
@@ -24,6 +25,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/operator", label: "Overview", end: true },
     { to: "/operator/start", label: "Get Started" },
     { to: "/operator/kiosks", label: "Kiosks" },
+    { to: "/operator/jobs", label: "Jobs" },
     { to: "/operator/pricing", label: "Pricing" },
     { to: "/operator/revenue", label: "Revenue" },
     { to: "/operator/payouts", label: "Payouts" },
@@ -546,6 +548,7 @@ export default function OperatorDashboard() {
         <Route index element={<Overview />} />
         <Route path="start" element={<OperatorOnboarding />} />
         <Route path="kiosks" element={<Kiosks />} />
+        <Route path="jobs" element={<JobsPage />} />
         <Route path="pricing" element={<Pricing />} />
         <Route path="revenue" element={<Revenue />} />
         <Route path="payouts" element={<Payouts />} />
@@ -555,5 +558,147 @@ export default function OperatorDashboard() {
         <Route path="settings" element={<Settings />} />
       </Routes>
     </Shell>
+  );
+}
+
+/* ───────────────────────────────────────────────────────────── */
+/* Jobs page with Simulate Print Done button (dev/testing)        */
+/* ───────────────────────────────────────────────────────────── */
+
+function JobsPage() {
+  const [jobs, setJobs] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<string>("");
+  const [busyId, setBusyId] = useState<string>("");
+
+  const reload = () => {
+    setLoading(true);
+    operatorJobs(filter || undefined)
+      .then((r) => setJobs(r.jobs || []))
+      .finally(() => setLoading(false));
+  };
+  useEffect(() => { reload(); /* eslint-disable-next-line */ }, [filter]);
+
+  const simulate = async (id: string, success: boolean) => {
+    if (!confirm(success ? "Mark this job as PRINTED_OK?" : "Mark this job as FAILED_REFUNDED?")) return;
+    setBusyId(id);
+    try {
+      await operatorSimulateJob(id, success);
+      reload();
+    } catch (e: any) {
+      alert(e?.response?.data?.error || "Failed");
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const stateColor = (s: string) =>
+    s === "PRINTED_OK"       ? "bg-green-100 text-green-800" :
+    s === "FAILED_REFUNDED"  ? "bg-red-100 text-red-800" :
+    s === "PRINTING"         ? "bg-blue-100 text-blue-800" :
+    s === "QUEUED"           ? "bg-indigo-100 text-indigo-800" :
+    s === "CODE_ISSUED"      ? "bg-amber-100 text-amber-800" :
+    s === "PAID"             ? "bg-amber-100 text-amber-800" :
+    s === "CREATED"          ? "bg-slate-100 text-slate-800" :
+    s === "EXPIRED"          ? "bg-slate-200 text-slate-700" :
+                               "bg-slate-100 text-slate-800";
+
+  return (
+    <div className="space-y-4 w-full">
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold">Jobs</h2>
+        <div className="flex items-center gap-2">
+          <select
+            className="border rounded-lg px-3 py-2 text-sm"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            <option value="">All states</option>
+            <option value="CREATED">Created</option>
+            <option value="PAID">Paid</option>
+            <option value="CODE_ISSUED">Code issued</option>
+            <option value="QUEUED">Queued</option>
+            <option value="PRINTING">Printing</option>
+            <option value="PRINTED_OK">Printed OK</option>
+            <option value="FAILED_REFUNDED">Failed / refunded</option>
+            <option value="EXPIRED">Expired</option>
+          </select>
+          <button className="btn btn-ghost-light text-sm" onClick={reload}>Refresh</button>
+        </div>
+      </div>
+
+      {loading && <div className="card">Loading…</div>}
+      {!loading && jobs.length === 0 && (
+        <div className="card text-slate-500">No jobs yet. Scan the kiosk QR from your phone to create one.</div>
+      )}
+
+      <div className="space-y-3">
+        {jobs.map((j) => {
+          const canSimulate = ["PRINTING", "QUEUED", "CODE_ISSUED"].includes(j.state);
+          return (
+            <div key={j.id} className="card">
+              <div className="flex items-start justify-between gap-6">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className={`text-xs px-2 py-1 rounded font-semibold ${stateColor(j.state)}`}>
+                      {j.state}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      {new Date(j.createdAt).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="font-semibold truncate">{j.originalName || j.kind}</div>
+                  <div className="text-xs text-slate-500 mt-1 font-mono truncate">
+                    {j.id}
+                  </div>
+                  <div className="text-sm text-slate-600 mt-2 flex flex-wrap gap-x-5 gap-y-1">
+                    <span>{j.kiosk?.name || "—"}</span>
+                    <span>{j.mode} · {j.copies}× · {j.doubleSided ? "duplex" : "simplex"}</span>
+                    <span>{j.sheetCount} sheet{j.sheetCount === 1 ? "" : "s"}</span>
+                    <span>₹{(j.payment?.amount ?? 0).toFixed?.(2) ?? j.payment?.amount ?? "—"}</span>
+                    {j.pickupCode && <span>Code: <span className="font-mono">{j.pickupCode}</span></span>}
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2 shrink-0">
+                  {canSimulate && (
+                    <>
+                      <button
+                        className="btn btn-brand text-sm whitespace-nowrap"
+                        disabled={busyId === j.id}
+                        onClick={() => simulate(j.id, true)}
+                      >
+                        {busyId === j.id ? "Working…" : "Simulate Print Done"}
+                      </button>
+                      <button
+                        className="text-xs text-red-600 hover:underline"
+                        disabled={busyId === j.id}
+                        onClick={() => simulate(j.id, false)}
+                      >
+                        Simulate failure
+                      </button>
+                    </>
+                  )}
+                  {j.state === "PRINTED_OK" && (
+                    <a
+                      className="btn btn-ghost-light text-sm whitespace-nowrap"
+                      href={`${(import.meta.env.VITE_API_BASE_URL || "")}/api/jobs/${j.id}/invoice`}
+                      target="_blank" rel="noreferrer"
+                    >
+                      Invoice PDF
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="text-xs text-slate-400 pt-2">
+        "Simulate Print Done" bypasses the printer agent. Use it for testing without hardware.
+        In production the real agent on the kiosk PC reports the result automatically.
+      </div>
+    </div>
   );
 }
