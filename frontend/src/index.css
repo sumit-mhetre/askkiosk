@@ -6,25 +6,45 @@ html, body, #root {
   height: 100%;
   margin: 0;
   padding: 0;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: "Space Grotesk", Inter, system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
-  background: #F8FAFC;
-  color: #0F172A;
+  background: #F6F3EE;
+  color: #0F1419;
 }
 
-/* Kiosk dark theme */
+/* Subtle paper grain for backgrounds that are meant to feel printed */
+.paper-grain {
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(0,0,0,0.015) 1px, transparent 1px),
+    radial-gradient(circle at 70% 50%, rgba(0,0,0,0.01) 1px, transparent 1px),
+    radial-gradient(circle at 40% 85%, rgba(0,0,0,0.015) 1px, transparent 1px);
+  background-size: 7px 7px, 11px 11px, 13px 13px;
+}
+
+/* Dashed ticket border (uses SVG for perfectly even dashes at any size) */
+.ticket-border {
+  background-image:
+    linear-gradient(90deg, #0F1419 50%, transparent 50%),
+    linear-gradient(90deg, #0F1419 50%, transparent 50%),
+    linear-gradient(0deg,  #0F1419 50%, transparent 50%),
+    linear-gradient(0deg,  #0F1419 50%, transparent 50%);
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-size: 8px 1.5px, 8px 1.5px, 1.5px 8px, 1.5px 8px;
+  background-position: 0 0, 0 100%, 0 0, 100% 0;
+}
+
+/* Kiosk dark theme kept for /kiosk route */
 .kiosk-dark {
   background: #0B1228 !important;
   color: #F1F5FB;
 }
-
 .kiosk-dark .card {
   background: #131C3A;
   color: #F1F5FB;
 }
 
-/* Reusable */
+/* Reusable base */
 .card {
   background: white;
   border-radius: 16px;
@@ -37,72 +57,66 @@ html, body, #root {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 12px 20px;
-  border-radius: 12px;
+  padding: 14px 22px;
+  border-radius: 999px;
   font-weight: 600;
   font-size: 15px;
-  transition: all 0.15s;
+  transition: transform .18s ease, background .18s ease, color .18s ease;
   cursor: pointer;
   border: none;
+  font-family: "Space Grotesk", Inter, sans-serif;
 }
+.btn:active { transform: translateY(1px); }
 
 .btn-primary {
-  background: #0F172A;
-  color: white;
+  background: #0F1419;
+  color: #F6F3EE;
 }
-.btn-primary:hover { background: #1E293B; }
+.btn-primary:hover { background: #2A2F36; }
 .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .btn-ghost {
   background: transparent;
-  color: #0F172A;
-  border: 1px solid #E2E8F0;
+  color: #0F1419;
+  border: 1px solid #0F1419;
 }
-.btn-ghost:hover { background: #F1F5F9; }
+.btn-ghost:hover { background: #0F1419; color: #F6F3EE; }
 
 .btn-brand {
-  background: linear-gradient(135deg, #4D90FE 0%, #2563EB 100%);
+  background: #D7263D;
   color: white;
-  box-shadow: 0 4px 14px rgba(77, 144, 254, 0.35);
 }
-.btn-brand:hover { transform: translateY(-1px); }
+.btn-brand:hover { background: #A61028; }
 
-/* Animations for kiosk verified/failed screens */
+/* Digit cell for 6-digit code displays */
+.digit-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 64px;
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 700;
+  font-size: 32px;
+  background: #F6F3EE;
+  border: 1.5px solid #0F1419;
+}
+
+/* Animations for kiosk verified/failed screens (unchanged) */
 @keyframes digit-pop {
   0% { transform: scale(0.5); opacity: 0; }
   60% { transform: scale(1.1); opacity: 1; }
   100% { transform: scale(1); opacity: 1; }
 }
-
-@keyframes glow-green {
-  0%, 100% { text-shadow: 0 0 0 transparent; color: #0F172A; }
-  50% { text-shadow: 0 0 40px rgba(34, 197, 94, 0.8); color: #15803D; }
-}
-
-@keyframes glow-red {
-  0%, 100% { text-shadow: 0 0 0 transparent; color: #0F172A; }
-  50% { text-shadow: 0 0 40px rgba(239, 68, 68, 0.8); color: #B91C1C; }
-}
-
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-10px); }
-  75% { transform: translateX(10px); }
-}
-
 @keyframes spring-in {
   0% { transform: scale(0); opacity: 0; }
   60% { transform: scale(1.15); }
   100% { transform: scale(1); opacity: 1; }
 }
-
 .animate-digit-pop { animation: digit-pop 0.4s ease-out both; }
-.animate-glow-green { animation: glow-green 0.7s ease-in-out; }
-.animate-glow-red { animation: glow-red 0.7s ease-in-out; }
-.animate-shake { animation: shake 0.4s ease-in-out; }
 .animate-spring-in { animation: spring-in 0.5s cubic-bezier(.34,1.56,.64,1) both; }
 
-/* Paper chip */
+/* Paper chip (used on kiosk) */
 .paper-chip {
   display: inline-flex;
   align-items: center;
@@ -115,7 +129,6 @@ html, body, #root {
 .paper-chip-ok    { background: rgba(34,197,94,.10); color: #15803D; }
 .paper-chip-low   { background: rgba(245,158,11,.12); color: #92400E; }
 .paper-chip-empty { background: rgba(239,68,68,.12); color: #991B1B; }
-
 .kiosk-dark .paper-chip-ok    { background: rgba(34,197,94,.15); color: #86EFAC; }
 .kiosk-dark .paper-chip-low   { background: rgba(245,158,11,.18); color: #FCD34D; }
 .kiosk-dark .paper-chip-empty { background: rgba(239,68,68,.18); color: #FCA5A5; }
